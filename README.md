@@ -21,7 +21,8 @@ This fork builds on brandondtb's [original](https://github.com/brandondtb/ibkr-n
   under `~/.local/share/ibkr`. The launchers can still use existing installs
   in `~/ntws` and `~/Jts`.
 - **IB Gateway packages.** This fork adds Stable and Latest packages for
-  Gateway and checks both channels for new versions automatically.
+  Gateway and checks both channels for new versions automatically. It also
+  includes Client Portal Gateway.
 
 ## Packages
 
