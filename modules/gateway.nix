@@ -13,6 +13,8 @@ in
   options.programs.ib-gateway = {
     enable = lib.mkEnableOption "the system-wide IB Gateway launcher";
 
+    package = lib.mkPackageOption ibkr "ib-gateway" { };
+
     openFirewall = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -33,7 +35,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ ibkr.ib-gateway ];
+    environment.systemPackages = [ cfg.package ];
     networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [
       cfg.livePort
       cfg.paperPort

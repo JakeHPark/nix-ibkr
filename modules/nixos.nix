@@ -15,6 +15,8 @@ in
   options.programs.ibkr-desktop = {
     enable = lib.mkEnableOption "the system-wide IBKR Desktop launcher";
 
+    package = lib.mkPackageOption ibkr "ibkr-desktop" { };
+
     gpuWorkarounds = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -26,6 +28,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ ibkr.ibkr-desktop ];
+    environment.systemPackages = [ cfg.package ];
   };
 }

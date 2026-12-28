@@ -61,6 +61,10 @@ system-wide. The module works without adding the overlay.
 }
 ```
 
+Set `programs.ibkr-desktop.package` to use a custom IBKR Desktop launcher.
+`gpuWorkarounds` configures the module's default launcher. A custom package
+is installed as supplied.
+
 ### IB Gateway module
 
 The Gateway module installs Stable and opens both API ports by default when
@@ -76,6 +80,14 @@ enabled. It works without the overlay.
     openFirewall = true;
   };
 }
+```
+
+To select Latest, add the overlay and set the package in a module with
+`inputs` and `pkgs` in scope:
+
+```nix
+nixpkgs.overlays = [ inputs.nix-ibkr.overlays.default ];
+programs.ib-gateway.package = pkgs.ib-gateway-latest;
 ```
 
 Set `openFirewall = false` if your API clients connect from the same machine
