@@ -1,7 +1,7 @@
 # FHS environment wrappers for Interactive Brokers' proprietary Linux clients.
 #
 # Both apps are installed by IBKR's install4j installers into $HOME
-# (~/.jts for TWS, ~/ntws for IBKR Desktop) and manage their own updates,
+# (~/Jts for TWS, ~/ntws for IBKR Desktop) and manage their own updates,
 # so these wrappers deliberately only provide the runtime environment --
 # they never need rebuilding when IBKR ships a new version.
 #
@@ -106,9 +106,66 @@ let
   installerCleanup = app: ''
     # Clean up desktop files created by the installer (these packages provide
     # their own)
-    rm -f "$HOME/Desktop/${app}"*.desktop 2>/dev/null
-    rm -f "$HOME/.local/share/applications/${app}"*.desktop 2>/dev/null
+    rm -f "$HOME/Desktop/${app}"*.desktop 2>/dev/null || true
+    rm -f "$HOME/.local/share/applications/${app}"*.desktop 2>/dev/null || true
   '';
+
+  clientTargetPkgs =
+    p:
+    targetPkgs p
+    ++ [
+      p.curl
+      p.util-linux
+    ];
+
+  firstRun =
+    {
+      command,
+      app,
+      installerUrl,
+    }:
+    ''
+      set -e
+
+      client=$(findClient)
+      if [ -z "$client" ]; then
+        if [ -z "''${DISPLAY:-}" ]; then
+          echo "Start ${command} from an X11 or XWayland graphical session to install ${app}." >&2
+          exit 1
+        fi
+
+        stateDir="''${XDG_STATE_HOME:-$HOME/.local/state}/${command}"
+        mkdir -p -- "$stateDir"
+        (
+          flock -x 9
+          # Another launcher may have completed setup while we waited.
+          if [ -n "$(findClient)" ]; then
+            exit 0
+          fi
+
+          installerDir=$(mktemp -d)
+          trap 'rm -rf -- "$installerDir"' EXIT
+          installer="$installerDir/installer.sh"
+          echo "Downloading the ${app} installer..."
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --output "$installer" "${installerUrl}"
+          chmod +x -- "$installer"
+          if ! "$installer" 9>&-; then
+            echo "${app} setup did not complete. Run ${command} again to retry." >&2
+            exit 1
+          fi
+
+          ${installerCleanup app}
+        ) 9>"$stateDir/install.lock"
+
+        client=$(findClient)
+        if [ -z "$client" ]; then
+          echo "${app} was not found under $INSTALL_DIR after setup." >&2
+          echo "Run ${command} again and select $INSTALL_DIR in the installer." >&2
+          exit 1
+        fi
+      fi
+    '';
 
   ibkrDesktopItem = pkgs.makeDesktopItem {
     name = "ibkr-desktop";
@@ -141,18 +198,33 @@ in
 {
   tws = pkgs.buildFHSEnv {
     name = "tws";
-    inherit targetPkgs;
+    targetPkgs = clientTargetPkgs;
     runScript = pkgs.writeShellScript "tws-launcher" ''
+      INSTALL_DIR="$HOME/Jts"
+      findClient() {
+        latest=$(
+          for candidate in "$INSTALL_DIR"/[0-9]*/tws; do
+            if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+              printf '%s\n' "$candidate"
+            fi
+          done | sort -V | tail -n 1
+        )
+        if [ -n "$latest" ]; then
+          printf '%s\n' "$latest"
+        elif [ -f "$INSTALL_DIR/tws" ] && [ -x "$INSTALL_DIR/tws" ]; then
+          printf '%s\n' "$INSTALL_DIR/tws"
+        fi
+      }
+
+      ${firstRun {
+        command = "tws";
+        app = "Trader Workstation";
+        installerUrl = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
+      }}
+
       export FONTCONFIG_FILE=${fontConf}
       export _JAVA_OPTIONS="''${_JAVA_OPTIONS:-} -Dawt.useSystemAAFontSettings=on -Dswing.aatext=true"
-      JTS_DIR="$HOME/Jts"
-      LATEST=$(ls -1d "$JTS_DIR"/[0-9]* 2>/dev/null | sort -V | tail -1)
-      if [ -z "$LATEST" ]; then
-        echo "No TWS installation found under $JTS_DIR" >&2
-        echo "Run tws-install to install it." >&2
-        exit 1
-      fi
-      exec "$LATEST/tws" "$@"
+      exec "$client" "$@"
     '';
     extraInstallCommands = ''
       cp -r ${twsDesktopItem}/share $out/
@@ -165,8 +237,23 @@ in
 
   ibkr-desktop = pkgs.buildFHSEnv {
     name = "ibkr-desktop";
-    inherit targetPkgs;
+    targetPkgs = clientTargetPkgs;
     runScript = pkgs.writeShellScript "ibkr-desktop-launcher" ''
+      INSTALL_DIR="$HOME/ntws"
+      findClient() {
+        if [ -x "$INSTALL_DIR/ntws" ] && [ -f "$INSTALL_DIR/ntws" ]; then
+          printf '%s\n' "$INSTALL_DIR/ntws"
+        elif [ -d "$HOME/Jts" ]; then
+          find "$HOME/Jts" -maxdepth 2 -name ntws -type f -executable -print -quit
+        fi
+      }
+
+      ${firstRun {
+        command = "ibkr-desktop";
+        app = "IBKR Desktop";
+        installerUrl = "https://download2.interactivebrokers.com/installers/ntws/latest-standalone/ntws-latest-standalone-linux-x64.sh";
+      }}
+
       export FONTCONFIG_FILE=${fontConf}
 
       # IBKR Desktop is Qt (QtJambi + QtWebEngine), not Swing, and it ships
@@ -217,22 +304,7 @@ in
       # line, so it wins.
       export _JAVA_OPTIONS="''${_JAVA_OPTIONS:-} -Dio.qt.debug=false -Dio.qt.log-messages=CRITICAL,FATAL"
 
-      NTWS_DIR="$HOME/ntws"
-      if [ -x "$NTWS_DIR/ntws" ]; then
-        exec "$NTWS_DIR/ntws" "$@"
-      fi
-
-      # Fallback: search under ~/Jts for ntws
-      JTS_DIR="$HOME/Jts"
-      NTWS=$(find "$JTS_DIR" -maxdepth 2 -name "ntws" -type f 2>/dev/null | head -1)
-      if [ -n "$NTWS" ]; then
-        exec "$NTWS" "$@"
-      fi
-
-      echo "No IBKR Desktop installation found under $NTWS_DIR." >&2
-      echo "If an update recently failed, check $NTWS_DIR/.install4j/updater.log." >&2
-      echo "Recovery: run ibkr-desktop-install to install the latest version." >&2
-      exit 1
+      exec "$client" "$@"
     '';
     extraInstallCommands = ''
       cp -r ${ibkrDesktopItem}/share $out/
@@ -240,58 +312,6 @@ in
     meta = {
       description = "Interactive Brokers IBKR Desktop";
       mainProgram = "ibkr-desktop";
-    };
-  };
-
-  ibkr-desktop-install = pkgs.buildFHSEnv {
-    name = "ibkr-desktop-install";
-    targetPkgs = p: (targetPkgs p) ++ [ p.curl ];
-    runScript = pkgs.writeShellScript "ibkr-desktop-install-launcher" ''
-      NTWS_INSTALLER_URL="https://download2.interactivebrokers.com/installers/ntws/latest-standalone/ntws-latest-standalone-linux-x64.sh"
-
-      if [ -n "$1" ]; then
-        chmod +x "$1"
-        exec "$1"
-      fi
-
-      TMPDIR="$(mktemp -d)"
-      INSTALLER="$TMPDIR/ntws-install.sh"
-      echo "Downloading IBKR Desktop installer..."
-      curl -fSL -o "$INSTALLER" "$NTWS_INSTALLER_URL"
-      chmod +x "$INSTALLER"
-      "$INSTALLER"
-
-      ${installerCleanup "IBKR Desktop"}
-    '';
-    meta = {
-      description = "FHS environment for installing Interactive Brokers IBKR Desktop";
-      mainProgram = "ibkr-desktop-install";
-    };
-  };
-
-  tws-install = pkgs.buildFHSEnv {
-    name = "tws-install";
-    targetPkgs = p: (targetPkgs p) ++ [ p.curl ];
-    runScript = pkgs.writeShellScript "tws-install-launcher" ''
-      TWS_INSTALLER_URL="https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh"
-
-      if [ -n "$1" ]; then
-        chmod +x "$1"
-        exec "$1"
-      fi
-
-      TMPDIR="$(mktemp -d)"
-      INSTALLER="$TMPDIR/tws-install.sh"
-      echo "Downloading TWS installer..."
-      curl -fSL -o "$INSTALLER" "$TWS_INSTALLER_URL"
-      chmod +x "$INSTALLER"
-      "$INSTALLER"
-
-      ${installerCleanup "Trader Workstation"}
-    '';
-    meta = {
-      description = "FHS environment for installing Interactive Brokers TWS";
-      mainProgram = "tws-install";
     };
   };
 }

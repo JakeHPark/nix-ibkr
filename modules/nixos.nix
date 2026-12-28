@@ -1,9 +1,8 @@
-# Home Manager module for Interactive Brokers clients.
+# NixOS module for Interactive Brokers clients.
 #
 # Installs FHS launchers for the proprietary TWS and IBKR Desktop apps. The
 # apps themselves are installed per-user into ~/Jts and ~/ntws by IBKR's
-# install4j installers (see the tws-install / ibkr-desktop-install wrappers
-# and the README).
+# install4j installers (see the README).
 {
   config,
   lib,
@@ -25,7 +24,7 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Install the IBKR Desktop launcher and installer.";
+        description = "Install the system-wide IBKR Desktop launcher with first-run setup.";
       };
 
       gpuWorkarounds = lib.mkOption {
@@ -44,20 +43,13 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
-        description = "Install the Trader Workstation (Java) launcher and installer.";
+        description = "Install the system-wide Trader Workstation launcher with first-run setup.";
       };
     };
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages =
-      lib.optionals cfg.desktop.enable [
-        ibkr.ibkr-desktop
-        ibkr.ibkr-desktop-install
-      ]
-      ++ lib.optionals cfg.tws.enable [
-        ibkr.tws
-        ibkr.tws-install
-      ];
+    environment.systemPackages =
+      lib.optional cfg.desktop.enable ibkr.ibkr-desktop ++ lib.optional cfg.tws.enable ibkr.tws;
   };
 }

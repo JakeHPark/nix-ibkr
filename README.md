@@ -1,61 +1,66 @@
-# ibkr-nix
+# nix-ibkr
 
 Nix flake providing FHS-environment launchers for Interactive Brokers'
 proprietary Linux clients: **IBKR Desktop** (ntws) and **Trader Workstation**
 (TWS).
 
-Nothing for these apps exists in nixpkgs. Because IBKR ships installers that
-self-update, these wrappers deliberately provide only the *runtime
-environment* (libraries, fonts, graphics workarounds) and never pin or wrap
-the application itself -- they keep working across IBKR's ~monthly releases
-without any rebuilds.
+This is a fork of [brandondtb/ibkr-nix](https://github.com/brandondtb/ibkr-nix).
+It keeps the original FHS launchers and graphics workarounds. It replaces the
+Home Manager module with a NixOS module that installs the launchers system-wide
+and folds IBKR Desktop and Trader Workstation setup into their respective
+launchers.
 
 ## Packages
 
 | Package | Purpose |
 |---|---|
-| `ibkr-desktop` | Launcher for IBKR Desktop (Qt-based, next-gen client) |
-| `ibkr-desktop-install` | Downloads and runs the latest IBKR Desktop installer |
-| `tws` | Launcher for Trader Workstation (Java/Swing client) |
-| `tws-install` | Downloads and runs the latest TWS installer |
+| `ibkr-desktop` | Installs IBKR Desktop on first launch, then opens it |
+| `tws` | Installs Trader Workstation on first launch, then opens it |
 
-## Usage
+## System-wide installation
 
-### Flake input + Home Manager
+Add the flake input:
 
 ```nix
-# flake.nix
-inputs.ibkr-nix.url = "github:brandondtb/ibkr-nix";
+inputs.nix-ibkr.url = "github:JakeHPark/nix-ibkr";
 ```
+
+In a NixOS module with `inputs` in scope:
 
 ```nix
-# Home Manager configuration
-imports = [ inputs.ibkr-nix.homeManagerModules.default ];
+{
+  imports = [ inputs.nix-ibkr.nixosModules.default ];
 
-programs.ibkr = {
-  enable = true;
-  desktop.enable = true;   # ibkr-desktop + ibkr-desktop-install (default)
-  tws.enable = false;      # tws + tws-install
-};
+  programs.ibkr = {
+    enable = true;
+    desktop.enable = true; # default
+    tws.enable = false; # enable to install the TWS launcher
+  };
+}
 ```
 
-### Ad hoc
+If you used the original Home Manager module, remove that import and move
+your `programs.ibkr` settings to the NixOS configuration.
 
-```console
-$ nix run github:brandondtb/ibkr-nix#ibkr-desktop-install   # first time: install the app
-$ nix run github:brandondtb/ibkr-nix                         # then: launch it
+### Run without installing the launcher
+
+```sh
+nix run github:JakeHPark/nix-ibkr
+nix run github:JakeHPark/nix-ibkr#tws
 ```
 
 ## First run and updates
 
-The wrappers do not contain the applications. On first use, run
-`ibkr-desktop-install` (or `tws-install`) from within a graphical session;
-the install4j wizard installs to `~/ntws` (or `~/Jts`).
+Launch either app from the menu or run `ibkr-desktop` or `tws` in a graphical
+session. If the launcher cannot find an existing installation, it downloads
+IBKR's graphical installer. Use `~/ntws` for IBKR Desktop and the default
+location under `~/Jts` for Trader Workstation. After you finish the wizard,
+the launcher opens the app. Each user has a separate installation, and IBKR
+manages its own app updates.
 
-IBKR auto-updates the installation in place on launch. If an update fails
-mid-flight it can tear the installation, after which `ibkr-desktop` will
-report no installation found -- check `~/ntws/.install4j/updater.log` and
-recover by running `ibkr-desktop-install` again.
+If IBKR Desktop's updater leaves the launcher executable missing, starting
+`ibkr-desktop` again offers setup. Update logs are under
+`~/ntws/.install4j/updater.log`.
 
 ## Environment notes (why the wrappers look the way they do)
 

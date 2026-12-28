@@ -4,27 +4,17 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs =
-    { self, nixpkgs }:
-    let
-      forSystem = system: rec {
-        legacyPackages = nixpkgs.legacyPackages.${system};
-        ibkr = legacyPackages.callPackage ./packages/ibkr.nix { };
-        packages = {
-          inherit (ibkr)
-            tws
-            tws-install
-            ibkr-desktop
-            ibkr-desktop-install
-            ;
+    { nixpkgs, ... }:
+    {
+      packages.x86_64-linux =
+        let
+          ibkr = nixpkgs.legacyPackages.x86_64-linux.callPackage ./packages/ibkr.nix { };
+        in
+        {
+          inherit (ibkr) ibkr-desktop tws;
           default = ibkr.ibkr-desktop;
         };
-      };
-    in
-    {
-      packages.x86_64-linux = (forSystem "x86_64-linux").packages;
 
-      homeManagerModules.default = import ./modules/home-manager.nix;
-
-      homeManagerModules.ibkr = self.homeManagerModules.default;
+      nixosModules.default = import ./modules/nixos.nix;
     };
 }
