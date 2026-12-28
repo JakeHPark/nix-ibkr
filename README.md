@@ -69,7 +69,10 @@ is installed as supplied.
 
 #### IB Gateway
 
-Enabling Gateway installs Stable and opens both API ports by default.
+Enabling Gateway installs Stable and opens both API ports by default. If you're
+only going to access Gateway from the same machine, you can just add
+`pkgs.ib-gateway` to `environment.systemPackages` instead of bothering with this
+module.
 
 ```nix
 {
@@ -99,11 +102,8 @@ Gateway defaults to TCP 4001 for live sessions and TCP 4002 for paper sessions.
 
 ### Migrating from previous modules
 
-If you imported `nixosModules.ib-gateway`, switch to `nixosModules.default`.
-Keep a single import if you use both programs.
-
 Replace `programs.ibkr.enable` and `programs.ibkr.desktop.enable` with
-`programs.ibkr-desktop.enable`. Move `programs.ibkr.desktop.gpuWorkarounds` to
+`programs.ibkr-desktop.enable`. Replace `programs.ibkr.desktop.gpuWorkarounds` with
 `programs.ibkr-desktop.gpuWorkarounds`. Replace `programs.ibkr.tws.enable`
 with `pkgs.ibkr-tws` in `environment.systemPackages` and add the overlay.
 
