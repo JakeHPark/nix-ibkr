@@ -73,6 +73,8 @@ let
         name = pname;
         inherit desktopName;
         exec = pname;
+        icon = pname;
+        startupWMClass = "install4j-ibgateway-GWClient";
         comment = "Interactive Brokers API gateway";
         categories = [
           "Office"
@@ -93,7 +95,10 @@ let
         exec ${payload}/libexec/ibgateway/ibgateway "$@"
       '';
       extraInstallCommands = ''
-        cp -r ${desktopItem}/share "$out/"
+        install -Dm644 ${desktopItem}/share/applications/${pname}.desktop \
+          "$out/share/applications/${pname}.desktop"
+        install -Dm644 ${payload}/libexec/ibgateway/.install4j/ibgateway.png \
+          "$out/share/icons/hicolor/128x128/apps/${pname}.png"
       '';
     };
 in
