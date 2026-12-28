@@ -184,7 +184,10 @@ precedence. A nonempty, absolute `XDG_DATA_HOME` overrides `~/.local/share`.
 For IBKR Desktop installed under `$XDG_DATA_HOME/ibkr/ntws`, the launcher
 stores settings and logs in `$XDG_DATA_HOME/ibkr/ntws-settings`. On first
 launch with the new layout, it copies existing settings from `~/ntws` if that
-folder contains only app data. Your original folder stays available as a backup.
+folder contains only app data. TWS installed by the flake stores its settings
+and logs in `$XDG_DATA_HOME/ibkr/Jts` (normally `~/.local/share/ibkr/Jts`).
+On first launch, it copies settings from `~/Jts` if that folder contains
+app data only. Your original folders stay available as backups.
 
 If IBKR Desktop's updater leaves the launcher executable missing, starting
 `ibkr-desktop` again runs setup. Look for `.install4j/updater.log` in the

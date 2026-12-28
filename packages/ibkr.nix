@@ -163,6 +163,7 @@ let
       directory,
       installerUrl,
       installerArgs ? [ ],
+      configureInstaller ? "",
     }:
     ''
       set -e
@@ -182,6 +183,30 @@ let
       reportSetupFailure() {
         printf '%s\n' "$1" >&2
         notifySetup "$1"
+      }
+
+      initializeSettings() {
+        local destination="$1" legacy="$2" lock
+        lock="''${destination%/*}/.''${destination##*/}.lock"
+        if [ ! -d "$destination" ]; then
+          (
+            flock -x 9
+            if [ ! -d "$destination" ]; then
+              stagedSettings=$(mktemp -d "$destination.XXXXXX")
+              trap 'rm -rf -- "$stagedSettings"' EXIT
+              if [ -d "$legacy" ]; then
+                shopt -s dotglob nullglob
+                for entry in "$legacy"/*; do
+                  case "$entry" in
+                    *.session) continue ;;
+                  esac
+                  cp -a -- "$entry" "$stagedSettings/"
+                done
+              fi
+              mv -T -- "$stagedSettings" "$destination"
+            fi
+          ) 9>"$lock"
+        fi
       }
 
       client=$(findClient)
@@ -217,6 +242,7 @@ let
           fi
           chmod +x -- "$installer"
           mkdir -p -- "$(dirname -- "$INSTALL_DIR")"
+          ${configureInstaller}
           if ! "$installer" -q -dir "$INSTALL_DIR" -splash "Installing ${app}" -alerts ${pkgs.lib.escapeShellArgs installerArgs} 9>&-; then
             reportSetupFailure "${app} setup did not complete. Run ${command} again from a terminal to retry."
             exit 1
@@ -282,30 +308,50 @@ in
     runScript = pkgs.writeShellScript "tws-launcher" ''
       export PATH="${desktopMenu "tws"}/bin:$PATH"
 
+      findTwsIn() {
+        local directory="$1" candidate latest
+        latest=$(
+          for candidate in "$directory"/[0-9]*/tws; do
+            if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+              printf '%s\n' "$candidate"
+            fi
+          done | sort -V | tail -n 1
+        )
+        if [ -n "$latest" ]; then
+          printf '%s\n' "$latest"
+        elif [ -f "$directory/tws" ] && [ -x "$directory/tws" ]; then
+          printf '%s\n' "$directory/tws"
+        fi
+      }
+
       findClient() {
-        local directory candidate latest
-        for directory in "$INSTALL_DIR" "$HOME/Jts"; do
-          latest=$(
-            for candidate in "$directory"/[0-9]*/tws; do
-              if [ -f "$candidate" ] && [ -x "$candidate" ]; then
-                printf '%s\n' "$candidate"
-              fi
-            done | sort -V | tail -n 1
-          )
-          if [ -n "$latest" ]; then
-            printf '%s\n' "$latest"
-            return
-          elif [ -f "$directory/tws" ] && [ -x "$directory/tws" ]; then
-            printf '%s\n' "$directory/tws"
-            return
-          fi
-        done
+        local managed
+        managed=$(findTwsIn "$INSTALL_DIR")
+        if [ -n "$managed" ]; then
+          printf '%s\n' "$managed"
+        else
+          findTwsIn "$HOME/Jts"
+        fi
+      }
+
+      prepareTwsSettings() {
+        local legacy="$HOME/Jts"
+        if [ -n "$(findTwsIn "$legacy")" ]; then
+          legacy=""
+        fi
+        initializeSettings "$dataHome/ibkr/Jts" "$legacy"
       }
 
       ${firstRun {
         command = "tws";
         app = "Trader Workstation";
         directory = "tws";
+        configureInstaller = ''
+          prepareTwsSettings
+          # Install4j creates Jts under HOME before TWS starts.
+          export XAUTHORITY="''${XAUTHORITY:-$HOME/.Xauthority}"
+          export HOME="$dataHome/ibkr"
+        '';
         installerUrl = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
       }}
 
@@ -313,6 +359,12 @@ in
 
       export FONTCONFIG_FILE=${fontConf}
       export _JAVA_OPTIONS="''${_JAVA_OPTIONS:-} -Dawt.useSystemAAFontSettings=on -Dswing.aatext=true"
+      case "$client" in
+        "$INSTALL_DIR/"*)
+          prepareTwsSettings
+          export _JAVA_OPTIONS="$_JAVA_OPTIONS \"-DjtsConfigDir=$dataHome/ibkr/Jts\""
+          ;;
+      esac
       exec "$client" "$@"
     '';
     extraInstallCommands = ''
@@ -419,25 +471,11 @@ in
       # The installer and the Java launcher have separate directory defaults.
       if [ "$client" = "$INSTALL_DIR/ntws" ]; then
         settingsDir="$dataHome/ibkr/ntws-settings"
-        if [ ! -d "$settingsDir" ]; then
-          (
-            flock -x 9
-            if [ ! -d "$settingsDir" ]; then
-              stagedSettings=$(mktemp -d "$dataHome/ibkr/.ntws-settings.XXXXXX")
-              trap 'rm -rf -- "$stagedSettings"' EXIT
-              if [ -d "$HOME/ntws" ] && [ ! -e "$HOME/ntws/ntws" ]; then
-                shopt -s dotglob nullglob
-                for entry in "$HOME/ntws"/*; do
-                  case "$entry" in
-                    *.session) continue ;;
-                  esac
-                  cp -a -- "$entry" "$stagedSettings/"
-                done
-              fi
-              mv -T -- "$stagedSettings" "$settingsDir"
-            fi
-          ) 9>"$dataHome/ibkr/.ntws-settings.lock"
+        legacySettings="$HOME/ntws"
+        if [ -e "$legacySettings/ntws" ]; then
+          legacySettings=""
         fi
+        initializeSettings "$settingsDir" "$legacySettings"
         export _JAVA_OPTIONS="$_JAVA_OPTIONS \"-DappConfigDir=$settingsDir\""
       fi
 
