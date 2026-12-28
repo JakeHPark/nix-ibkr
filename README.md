@@ -4,13 +4,25 @@ Nix flake providing FHS-environment launchers for Interactive Brokers'
 proprietary Linux clients **IBKR Desktop** (ntws) and **Trader Workstation**
 (TWS), plus pinned packages for **IB Gateway**.
 
-This is a fork of [brandondtb/ibkr-nix](https://github.com/brandondtb/ibkr-nix).
-It keeps the original FHS launchers and graphics workarounds. It replaces the
-Home Manager module with a NixOS module that installs the launchers system-wide.
-The separate `ibkr-desktop-install` and `tws-install` wrappers have been removed.
-Run `ibkr-desktop` or `tws` directly. Each launcher opens the installer when its
-app is missing and starts the app after setup. New installs follow the XDG
-data directory layout.
+## How this fork differs
+
+This fork builds on Brandon's original launchers and graphics fixes.
+[brandondtb/ibkr-nix](https://github.com/brandondtb/ibkr-nix)
+
+- **System-wide launchers.** Brandon's setup uses Home Manager. This fork
+  lets you add the launchers through a Nixpkgs overlay or enable IBKR Desktop
+  and IB Gateway through the NixOS module. IBKR Desktop and TWS still
+  download a copy of the app for each user.
+- **One launcher per app.** Brandon's version uses separate
+  `ibkr-desktop-install` and `tws-install` commands. In this fork, open the app
+  from your application menu or run `ibkr-desktop` or `tws`. The same launcher
+  handles first-time setup and opens the app when it's ready. It also keeps
+  IBKR from adding a second copy of the app to your menu.
+- **Apps live under your local data directory.** New installs normally go
+  under `~/.local/share/ibkr`. The launchers can still use existing installs
+  in `~/ntws` and `~/Jts`.
+- **IB Gateway packages.** This fork adds Stable and Latest packages and
+  checks both channels for new versions automatically.
 
 ## Packages
 
@@ -125,10 +137,11 @@ launches show a download progress bar. The installer opens its progress
 window after the download, then the launcher opens the app. Each user has a
 separate installation, and IBKR manages its own app updates.
 
-IBKR Desktop and TWS use the flake's application menu entries, which start the
-Nix launchers. Both wrappers skip the vendor's duplicate menu registration
-and remove old vendor shortcuts that point directly to the detected
-installation.
+Use the IBKR Desktop or Trader Workstation entry in your application menu.
+These entries start the apps with the settings they need on NixOS. The
+launchers stop IBKR from adding a second menu entry. When you open an app,
+its launcher also removes old IBKR shortcuts to that same copy of the app
+from your menu and desktop.
 
 New installations go under `$XDG_DATA_HOME/ibkr`.
 
