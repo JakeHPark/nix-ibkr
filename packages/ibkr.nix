@@ -11,6 +11,7 @@
 {
   pkgs,
   gpuWorkarounds ? true,
+  softwareRendering ? false,
 }:
 
 let
@@ -91,7 +92,7 @@ let
   # is bound) and no foreign cache entry can exist for it.
   #
   # IBKR Desktop's UI font is Source Sans 3, but the installer only bundles
-  # Regular + Semibold into ~/ntws/fonts. Qt asks fontconfig for every other
+  # Regular + Semibold into its settings directory. Qt asks fontconfig for every other
   # style (bold/italic/light), and without the family installed it falls back
   # to whatever the host default is -- visibly different metrics.
   fontConf = pkgs.writeText "ibkr-fonts.conf" ''
@@ -230,12 +231,17 @@ let
       fi
     '';
 
+  # Use absolute icon paths so cached theme lookups cannot hide the launchers' icons.
+  ibkrDesktopIcon = ../assets/ibkr-desktop.png;
+  twsIcon = ../assets/tws.png;
+
   ibkrDesktopItem = pkgs.makeDesktopItem {
     name = "ibkr-desktop";
     desktopName = "IBKR Desktop";
     comment = "Interactive Brokers desktop trading platform";
     exec = "ibkr-desktop";
-    icon = "ibkr-desktop";
+    icon = "${ibkrDesktopIcon}";
+    startupWMClass = "IBKR Desktop";
     terminal = false;
     type = "Application";
     categories = [
@@ -249,7 +255,8 @@ let
     desktopName = "IB Trader Workstation";
     comment = "Interactive Brokers trading platform";
     exec = "tws";
-    icon = "tws";
+    icon = "${twsIcon}";
+    startupWMClass = "install4j-jclient-LoginFrame";
     terminal = false;
     type = "Application";
     categories = [
@@ -309,7 +316,10 @@ in
       exec "$client" "$@"
     '';
     extraInstallCommands = ''
-      cp -r ${twsDesktopItem}/share $out/
+      install -Dm644 ${twsDesktopItem}/share/applications/tws.desktop \
+        "$out/share/applications/tws.desktop"
+      install -Dm644 ${twsIcon} \
+        "$out/share/icons/hicolor/128x128/apps/tws.png"
     '';
     meta = {
       description = "Interactive Brokers Trader Workstation";
@@ -380,6 +390,12 @@ in
         export QT_XCB_GL_INTEGRATION=xcb_egl
       ''}
 
+      ${optionalString softwareRendering ''
+        export QT_XCB_GL_INTEGRATION=xcb_egl
+        export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+        export LIBGL_ALWAYS_SOFTWARE=1
+      ''}
+
       export QTWEBENGINE_DISABLE_SANDBOX=1
 
       # Qt Quick's default threaded render loop relies on VSync swap pacing,
@@ -400,12 +416,37 @@ in
       # line, so it wins.
       export _JAVA_OPTIONS="''${_JAVA_OPTIONS:-} -Dio.qt.debug=false -Dio.qt.log-messages=CRITICAL,FATAL"
 
+      # The installer and the Java launcher have separate directory defaults.
+      if [ "$client" = "$INSTALL_DIR/ntws" ]; then
+        settingsDir="$dataHome/ibkr/ntws-settings"
+        if [ ! -d "$settingsDir" ]; then
+          (
+            flock -x 9
+            if [ ! -d "$settingsDir" ]; then
+              stagedSettings=$(mktemp -d "$dataHome/ibkr/.ntws-settings.XXXXXX")
+              trap 'rm -rf -- "$stagedSettings"' EXIT
+              if [ -d "$HOME/ntws" ] && [ ! -e "$HOME/ntws/ntws" ]; then
+                shopt -s dotglob nullglob
+                for entry in "$HOME/ntws"/*; do
+                  case "$entry" in
+                    *.session) continue ;;
+                  esac
+                  cp -a -- "$entry" "$stagedSettings/"
+                done
+              fi
+              mv -T -- "$stagedSettings" "$settingsDir"
+            fi
+          ) 9>"$dataHome/ibkr/.ntws-settings.lock"
+        fi
+        export _JAVA_OPTIONS="$_JAVA_OPTIONS \"-DappConfigDir=$settingsDir\""
+      fi
+
       exec "$client" "$@"
     '';
     extraInstallCommands = ''
       install -Dm644 ${ibkrDesktopItem}/share/applications/ibkr-desktop.desktop \
         "$out/share/applications/ibkr-desktop.desktop"
-      install -Dm644 ${../assets/ibkr-desktop.png} \
+      install -Dm644 ${ibkrDesktopIcon} \
         "$out/share/icons/hicolor/128x128/apps/ibkr-desktop.png"
     '';
     meta = {

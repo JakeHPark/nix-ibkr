@@ -78,6 +78,11 @@ Set `programs.ibkr-desktop.package` to use a custom IBKR Desktop launcher.
 `gpuWorkarounds` configures the module's default launcher. A custom package
 is installed as supplied.
 
+If IBKR Desktop shows a black window after the splash screen, try
+`programs.ibkr-desktop.softwareRendering = true;`. The default launcher
+then uses Mesa software rendering. This can help when the NVIDIA graphics
+path produces a blank login screen.
+
 #### IB Gateway
 
 Enabling this module installs Stable and opens both API ports by default. If you're
@@ -153,6 +158,11 @@ The launchers still detect older installs in `~/ntws` and `~/Jts` and use them
 in place. If both locations contain the same app, the XDG location takes
 precedence. A nonempty, absolute `XDG_DATA_HOME` overrides `~/.local/share`.
 
+For IBKR Desktop installed under `$XDG_DATA_HOME/ibkr/ntws`, the launcher
+stores settings and logs in `$XDG_DATA_HOME/ibkr/ntws-settings`. On first
+launch with the new layout, it copies existing settings from `~/ntws` if that
+folder contains only app data. Your original folder stays available as a backup.
+
 If IBKR Desktop's updater leaves the launcher executable missing, starting
 `ibkr-desktop` again runs setup. Look for `.install4j/updater.log` in the
 installation directory.
@@ -222,4 +232,4 @@ The nix expressions in this repository are MIT licensed. The Interactive
 Brokers software they wrap is proprietary and subject to IBKR's terms; it is
 downloaded at install time, never redistributed here.
 
-The IBKR Desktop icon comes from the official Interactive Brokers installer.
+The IBKR Desktop and TWS shortcut icons come from their official installers.

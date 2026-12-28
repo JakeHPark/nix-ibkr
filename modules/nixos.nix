@@ -9,7 +9,7 @@ let
   desktop = config.programs.ibkr-desktop;
   gateway = config.programs.ib-gateway;
   ibkr = pkgs.callPackage ../packages/ibkr.nix {
-    inherit (desktop) gpuWorkarounds;
+    inherit (desktop) gpuWorkarounds softwareRendering;
   };
 in
 {
@@ -17,6 +17,11 @@ in
     enable = lib.mkEnableOption "the system-wide IBKR Desktop launcher";
 
     package = lib.mkPackageOption ibkr "ibkr-desktop" { };
+
+    softwareRendering = lib.mkEnableOption ''
+      Mesa software rendering for IBKR Desktop on systems where the login
+      window goes black after the splash screen
+    '';
 
     gpuWorkarounds = lib.mkOption {
       type = lib.types.bool;
