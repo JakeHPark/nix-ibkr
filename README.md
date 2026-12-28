@@ -6,13 +6,12 @@ proprietary Linux clients **IBKR Desktop** (ntws) and **Trader Workstation**
 
 ## How this fork differs
 
-This fork builds on Brandon's original launchers and graphics fixes.
-[brandondtb/ibkr-nix](https://github.com/brandondtb/ibkr-nix)
+This fork builds on brandondtb's [original](https://github.com/brandondtb/ibkr-nix) launchers and graphics fixes.
 
 - **System-wide launchers.** Brandon's setup uses Home Manager. This fork
-  lets you add the launchers through a Nixpkgs overlay or enable IBKR Desktop
-  and IB Gateway through the NixOS module. IBKR Desktop and TWS still
-  download a copy of the app for each user.
+  lets you add the launchers through a Nixpkgs overlay or enable applications
+  through the NixOS module. IBKR Desktop and TWS still download a copy of the
+  app for each user.
 - **One launcher per app.** Brandon's version uses separate
   `ibkr-desktop-install` and `tws-install` commands. In this fork, open the app
   from your application menu or run `ibkr-desktop` or `tws`. The same launcher
@@ -21,8 +20,8 @@ This fork builds on Brandon's original launchers and graphics fixes.
 - **Apps live under your local data directory.** New installs normally go
   under `~/.local/share/ibkr`. The launchers can still use existing installs
   in `~/ntws` and `~/Jts`.
-- **IB Gateway packages.** This fork adds Stable and Latest packages and
-  checks both channels for new versions automatically.
+- **IB Gateway packages.** This fork adds Stable and Latest packages for
+  Gateway and checks both channels for new versions automatically.
 
 ## Packages
 
@@ -81,7 +80,7 @@ is installed as supplied.
 
 #### IB Gateway
 
-Enabling Gateway installs Stable and opens both API ports by default. If you're
+Enabling this module installs Stable and opens both API ports by default. If you're
 only going to access Gateway from the same machine, you can just add
 `pkgs.ib-gateway` to `environment.systemPackages` instead of bothering with this
 module.
