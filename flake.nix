@@ -46,9 +46,6 @@
           default = pkgs.ibkr-desktop;
         };
 
-      nixosModules = {
-        default = import ./modules/nixos.nix;
-        ib-gateway = import ./modules/gateway.nix;
-      };
+      nixosModules.default = import ./modules/nixos.nix;
     };
 }

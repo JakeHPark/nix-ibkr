@@ -46,10 +46,12 @@ packages you want in `environment.systemPackages`.
 }
 ```
 
-### IBKR Desktop module
+### NixOS module
 
-For IBKR Desktop, you can import the module and let it install the launcher
-system-wide. The module works without adding the overlay.
+Import `nixosModules.default` once to enable IBKR Desktop, IB Gateway, or both.
+The module works without adding the overlay.
+
+#### IBKR Desktop
 
 ```nix
 {
@@ -65,14 +67,12 @@ Set `programs.ibkr-desktop.package` to use a custom IBKR Desktop launcher.
 `gpuWorkarounds` configures the module's default launcher. A custom package
 is installed as supplied.
 
-### IB Gateway module
+#### IB Gateway
 
-The Gateway module installs Stable and opens both API ports by default when
-enabled. It works without the overlay.
+Enabling Gateway installs Stable and opens both API ports by default.
 
 ```nix
 {
-  imports = [ inputs.nix-ibkr.nixosModules.ib-gateway ];
   programs.ib-gateway = {
     enable = true;
     livePort = 4001;
@@ -97,7 +97,10 @@ rules. Set the Socket Port in Gateway and point your client at that same port.
 Gateway defaults to TCP 4001 for live sessions and TCP 4002 for paper sessions.
 [IBKR API configuration](https://www.interactivebrokers.com/campus/trading-lessons/installing-configuring-tws-for-the-api/)
 
-### Migrating from the previous module
+### Migrating from previous modules
+
+If you imported `nixosModules.ib-gateway`, switch to `nixosModules.default`.
+Keep a single import if you use both programs.
 
 Replace `programs.ibkr.enable` and `programs.ibkr.desktop.enable` with
 `programs.ibkr-desktop.enable`. Move `programs.ibkr.desktop.gpuWorkarounds` to
