@@ -103,25 +103,40 @@ let
     </fontconfig>
   '';
 
-  installerCleanup = app: ''
-    # Clean up desktop files created by the installer (these packages provide
-    # their own)
-    rm -f "$HOME/Desktop/${app}"*.desktop 2>/dev/null || true
-    rm -f "$HOME/.local/share/applications/${app}"*.desktop 2>/dev/null || true
-  '';
+  # install4j registers menu entries separately from desktop shortcuts.
+  # Keep the shim on the client's PATH so its updater uses it too.
+  desktopMenu =
+    executable:
+    pkgs.writeShellScriptBin "xdg-desktop-menu" ''
+      if [ "''${1:-}" = install ]; then
+        for arg in "$@"; do
+          case "''${arg##*/}" in
+            install4j_*-${executable}.desktop) exit 0 ;;
+          esac
+        done
+      fi
+      exec ${pkgs.xdg-utils}/bin/xdg-desktop-menu "$@"
+    '';
 
-  # install4j registers its menu entry independently of createDesktopIcon.
-  # Keep this shim on the IBKR Desktop launcher's PATH for its updater too.
-  desktopMenu = pkgs.writeShellScriptBin "xdg-desktop-menu" ''
-    if [ "''${1:-}" = install ]; then
-      for arg in "$@"; do
-        case "''${arg##*/}" in
-          install4j_*-ntws.desktop) exit 0 ;;
-        esac
+  removeVendorShortcuts =
+    executable: app:
+    ''
+      desktopDir=$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP) || desktopDir="$HOME/Desktop"
+      for shortcut in "$dataHome"/applications/install4j_*-${executable}.desktop \
+        "$HOME"/.local/share/applications/install4j_*-${executable}.desktop \
+        "$desktopDir/${app}"*.desktop "$HOME/Desktop/${app}"*.desktop; do
+        [ -f "$shortcut" ] || continue
+        # An old shortcut must point directly to the app, outside the Nix wrapper.
+        while IFS= read -r line; do
+          case "$line" in
+            "Exec=\"$client\""|"Exec=\"$client\" "*|"Exec=$client"|"Exec=$client "*)
+              rm -f -- "$shortcut" || true
+              break
+              ;;
+          esac
+        done < "$shortcut"
       done
-    fi
-    exec ${pkgs.xdg-utils}/bin/xdg-desktop-menu "$@"
-  '';
+    '';
 
   clientTargetPkgs =
     p:
@@ -147,7 +162,6 @@ let
       directory,
       installerUrl,
       installerArgs ? [ ],
-      cleanupAfterInstall ? "",
     }:
     ''
       set -e
@@ -206,8 +220,6 @@ let
             reportSetupFailure "${app} setup did not complete. Run ${command} again from a terminal to retry."
             exit 1
           fi
-
-          ${cleanupAfterInstall}
         ) 9>"$stateDir/install.lock"
 
         client=$(findClient)
@@ -261,6 +273,8 @@ in
     targetPkgs = clientTargetPkgs;
     extraPreBwrapCmds = useHomeFromEtc;
     runScript = pkgs.writeShellScript "tws-launcher" ''
+      export PATH="${desktopMenu "tws"}/bin:$PATH"
+
       findClient() {
         local directory candidate latest
         for directory in "$INSTALL_DIR" "$HOME/Jts"; do
@@ -285,9 +299,10 @@ in
         command = "tws";
         app = "Trader Workstation";
         directory = "tws";
-        cleanupAfterInstall = installerCleanup "Trader Workstation";
         installerUrl = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
       }}
+
+      ${removeVendorShortcuts "tws" "Trader Workstation"}
 
       export FONTCONFIG_FILE=${fontConf}
       export _JAVA_OPTIONS="''${_JAVA_OPTIONS:-} -Dawt.useSystemAAFontSettings=on -Dswing.aatext=true"
@@ -307,7 +322,7 @@ in
     targetPkgs = clientTargetPkgs;
     extraPreBwrapCmds = useHomeFromEtc;
     runScript = pkgs.writeShellScript "ibkr-desktop-launcher" ''
-      export PATH="${desktopMenu}/bin:$PATH"
+      export PATH="${desktopMenu "ntws"}/bin:$PATH"
 
       findClient() {
         local candidate
@@ -333,15 +348,7 @@ in
         installerUrl = "https://download2.interactivebrokers.com/installers/ntws/latest-standalone/ntws-latest-standalone-linux-x64.sh";
       }}
 
-      # Remove old shortcuts only when they launch this IBKR installation directly.
-      desktopDir=$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP) || desktopDir="$HOME/Desktop"
-      for shortcut in "$dataHome"/applications/install4j_*-ntws.desktop \
-        "$HOME"/.local/share/applications/install4j_*-ntws.desktop \
-        "$desktopDir/IBKR Desktop.desktop" "$HOME/Desktop/IBKR Desktop.desktop"; do
-        if [ -f "$shortcut" ] && grep -Fqx -- "Exec=\"$client\" %U" "$shortcut"; then
-          rm -f -- "$shortcut" || true
-        fi
-      done
+      ${removeVendorShortcuts "ntws" "IBKR Desktop"}
 
       export FONTCONFIG_FILE=${fontConf}
 

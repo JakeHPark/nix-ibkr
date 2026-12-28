@@ -125,9 +125,10 @@ launches show a download progress bar. The installer opens its progress
 window after the download, then the launcher opens the app. Each user has a
 separate installation, and IBKR manages its own app updates.
 
-IBKR Desktop uses the flake's application menu entry, which starts the Nix
-launcher. The wrapper skips the vendor's duplicate menu registration and
-removes old vendor shortcuts that point directly to the detected installation.
+IBKR Desktop and TWS use the flake's application menu entries, which start the
+Nix launchers. Both wrappers skip the vendor's duplicate menu registration
+and remove old vendor shortcuts that point directly to the detected
+installation.
 
 New installations go under `$XDG_DATA_HOME/ibkr`.
 
