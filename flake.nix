@@ -1,5 +1,5 @@
 {
-  description = "Nix packages for Interactive Brokers Desktop, TWS, and Gateway";
+  description = "Nix packages for Interactive Brokers Desktop, TWS, IB Gateway, and Client Portal Gateway";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
@@ -18,6 +18,7 @@
             ib-gateway
             ib-gateway-latest
             ;
+          ibkr-client-portal-gateway = final.callPackage ./packages/client-portal-gateway.nix { };
         };
     in
     {
@@ -33,6 +34,7 @@
               builtins.elem (nixpkgs.lib.getName pkg) [
                 "ib-gateway"
                 "ib-gateway-latest"
+                "ibkr-client-portal-gateway"
               ];
           };
         in
@@ -42,6 +44,7 @@
             ibkr-tws
             ib-gateway
             ib-gateway-latest
+            ibkr-client-portal-gateway
             ;
           default = pkgs.ibkr-desktop;
         };

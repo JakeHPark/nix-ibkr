@@ -2,7 +2,7 @@
 
 Nix flake providing FHS-environment launchers for Interactive Brokers'
 proprietary Linux clients **IBKR Desktop** (ntws) and **Trader Workstation**
-(TWS), plus pinned packages for **IB Gateway**.
+(TWS), plus pinned packages for **IB Gateway** and the **Client Portal Gateway**.
 
 ## How this fork differs
 
@@ -31,6 +31,7 @@ This fork builds on brandondtb's [original](https://github.com/brandondtb/ibkr-n
 | `ibkr-tws` | Provides the `tws` command, which installs Trader Workstation on first launch and opens it |
 | `ib-gateway` | Pinned IB Gateway Stable offline build |
 | `ib-gateway-latest` | Pinned IB Gateway Latest offline build |
+| `ibkr-client-portal-gateway` | Client Portal Gateway for the IBKR Web API, used by apps such as Opentern |
 
 ## System-wide installation
 
@@ -53,6 +54,7 @@ packages you want in `environment.systemPackages`.
     pkgs.ibkr-tws
     pkgs.ib-gateway
     # pkgs.ib-gateway-latest
+    # pkgs.ibkr-client-portal-gateway
   ];
 }
 ```
@@ -131,6 +133,30 @@ nix run github:JakeHPark/nix-ibkr#ibkr-tws
 nix run github:JakeHPark/nix-ibkr#ib-gateway
 nix run github:JakeHPark/nix-ibkr#ib-gateway-latest
 ```
+
+## Client Portal Gateway for Opentern
+
+Run the gateway in a terminal and leave it running.
+
+```sh
+nix run github:JakeHPark/nix-ibkr#ibkr-client-portal-gateway
+```
+
+For a system-wide installation, add `pkgs.ibkr-client-portal-gateway` to
+`environment.systemPackages` using the overlay, allow it in your Nixpkgs
+unfree-package configuration, and run `ibkr-client-portal-gateway`.
+
+Open `https://localhost:5000` in your browser and sign in. The gateway ships a
+self-signed certificate, so a warning at that local address is expected.
+Use `https://localhost:5000` as Opentern's **Gateway URL**. This is IBKR's Web
+API gateway. The `ib-gateway` packages serve the TWS socket API on ports 4001
+and 4002. [IBKR setup and login guide](https://www.interactivebrokers.com/campus/trading-lessons/launching-and-authenticating-the-gateway/)
+
+The package defaults to allowing only local requests. Logs are stored under
+`$XDG_STATE_HOME/ibkr-client-portal-gateway/logs`, which defaults to
+`~/.local/state/ibkr-client-portal-gateway/logs`. IBKR requires a browser login
+each day and allows one active brokerage session per username.
+[Client Portal Gateway FAQ](https://www.interactivebrokers.com/docs/web-api/authentication/cpgw/client-portal-gateway-faq) · [IBKR session documentation](https://www.interactivebrokers.com/docs/web-api/authentication/sessions)
 
 ## First run and updates
 
