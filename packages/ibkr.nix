@@ -231,9 +231,18 @@ let
     ];
   };
 in
-{
-  tws = pkgs.buildFHSEnv {
-    name = "tws";
+(import ./gateway.nix {
+  inherit
+    pkgs
+    targetPkgs
+    useHomeFromEtc
+    fontConf
+    ;
+})
+// {
+  ibkr-tws = pkgs.buildFHSEnv {
+    name = "ibkr-tws";
+    executableName = "tws";
     targetPkgs = clientTargetPkgs;
     extraPreBwrapCmds = useHomeFromEtc;
     runScript = pkgs.writeShellScript "tws-launcher" ''

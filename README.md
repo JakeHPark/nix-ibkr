@@ -1,8 +1,8 @@
 # nix-ibkr
 
 Nix flake providing FHS-environment launchers for Interactive Brokers'
-proprietary Linux clients: **IBKR Desktop** (ntws) and **Trader Workstation**
-(TWS).
+proprietary Linux clients **IBKR Desktop** (ntws) and **Trader Workstation**
+(TWS), plus pinned packages for **IB Gateway**.
 
 This is a fork of [brandondtb/ibkr-nix](https://github.com/brandondtb/ibkr-nix).
 It keeps the original FHS launchers and graphics workarounds. It replaces the
@@ -17,7 +17,9 @@ data directory layout.
 | Package | Purpose |
 |---|---|
 | `ibkr-desktop` | Installs IBKR Desktop on first launch, then opens it |
-| `tws` | Installs Trader Workstation on first launch, then opens it |
+| `ibkr-tws` | Provides the `tws` command, which installs Trader Workstation on first launch and opens it |
+| `ib-gateway` | Pinned IB Gateway Stable offline build |
+| `ib-gateway-latest` | Pinned IB Gateway Latest offline build |
 
 ## System-wide installation
 
@@ -27,28 +29,52 @@ Add the flake input:
 inputs.nix-ibkr.url = "github:JakeHPark/nix-ibkr";
 ```
 
-In a NixOS module with `inputs` in scope:
+### Install individual packages
+
+Add the overlay in a NixOS module with `inputs` and `pkgs` in scope. Select the
+packages you want in `environment.systemPackages`.
+
+```nix
+{
+  nixpkgs.overlays = [ inputs.nix-ibkr.overlays.default ];
+  environment.systemPackages = [
+    pkgs.ibkr-desktop
+    pkgs.ibkr-tws
+    pkgs.ib-gateway
+    # pkgs.ib-gateway-latest
+  ];
+}
+```
+
+### IBKR Desktop module
+
+For IBKR Desktop, you can import the module and let it install the launcher
+system-wide. The module works without adding the overlay.
 
 ```nix
 {
   imports = [ inputs.nix-ibkr.nixosModules.default ];
-
-  programs.ibkr = {
+  programs.ibkr-desktop = {
     enable = true;
-    desktop.enable = true; # default
-    tws.enable = false; # enable to install the TWS launcher
+    gpuWorkarounds = true; # default
   };
 }
 ```
 
-If you used the original Home Manager module, remove that import and move
-your `programs.ibkr` settings to the NixOS configuration.
+### Migrating from the previous module
+
+Replace `programs.ibkr.enable` and `programs.ibkr.desktop.enable` with
+`programs.ibkr-desktop.enable`. Move `programs.ibkr.desktop.gpuWorkarounds` to
+`programs.ibkr-desktop.gpuWorkarounds`. Replace `programs.ibkr.tws.enable`
+with `pkgs.ibkr-tws` in `environment.systemPackages` and add the overlay.
 
 ### Run without installing the launcher
 
 ```sh
 nix run github:JakeHPark/nix-ibkr
-nix run github:JakeHPark/nix-ibkr#tws
+nix run github:JakeHPark/nix-ibkr#ibkr-tws
+nix run github:JakeHPark/nix-ibkr#ib-gateway
+nix run github:JakeHPark/nix-ibkr#ib-gateway-latest
 ```
 
 ## First run and updates
@@ -75,6 +101,23 @@ If IBKR Desktop's updater leaves the launcher executable missing, starting
 `ibkr-desktop` again runs setup. Look for `.install4j/updater.log` in the
 installation directory.
 
+## IB Gateway releases
+
+Choose `pkgs.ib-gateway` for Stable or `pkgs.ib-gateway-latest` for Latest.
+The Gateway packages are proprietary. Allow the selected package in your
+NixOS Nixpkgs unfree-package configuration.
+
+Both packages unpack the official standalone distributions into the Nix store
+at build time. GitHub Actions checks the two upstream channels every 30 minutes,
+pins the new version and SHA-256 when either changes, and builds both packages
+before publishing the update. Update your `nix-ibkr` flake input to get a newer
+Gateway version.
+
+IBKR publishes moving channel URLs. A historical pin may require the Nix
+store to already have the matching installer or built package after IBKR
+replaces the download. The hash prevents a newer installer from silently
+replacing the pinned one.
+
 ## Environment notes (why the wrappers look the way they do)
 
 - **Launching from `/etc`.** Both launchers switch to your home directory
@@ -88,7 +131,7 @@ installation directory.
   creation via glvnd is fragile (a driver userspace/kernel mismatch makes it
   fail outright); the launcher points glvnd's EGL vendor dir at the host
   driver and forces Qt's xcb-EGL integration. Both cover nvidia and mesa.
-  Disable via `programs.ibkr.desktop.gpuWorkarounds = false` if unwanted.
+  Disable via `programs.ibkr-desktop.gpuWorkarounds = false` if unwanted.
 - **Qt Quick render loop and QtWebEngine GPU flags.** Under XWayland +
   `xcb_egl`, Qt Quick's default `threaded` render loop can lose VSync pacing
   and stutter, so the launcher defaults to `QSG_RENDER_LOOP=basic` (override

@@ -1,0 +1,12 @@
+{
+  "stable": {
+    "version": "10.50.1l",
+    "url": "https://download2.interactivebrokers.com/installers/ibgateway/stable-standalone/ibgateway-stable-standalone-linux-x64.sh",
+    "hash": "sha256-tUIYbi14qrGHfecWRyC0w4nAj3EV0xIH0x4Cb0zqPFE="
+  },
+  "latest": {
+    "version": "10.54.1b",
+    "url": "https://download2.interactivebrokers.com/installers/ibgateway/latest-standalone/ibgateway-latest-standalone-linux-x64.sh",
+    "hash": "sha256-t/MShBKOZ/3SobfnCklencfjt6hC6ptu6clLa/m6Ouw="
+  }
+}

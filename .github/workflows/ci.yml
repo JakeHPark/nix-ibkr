@@ -14,7 +14,7 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@v16
 
       - name: Build packages
-        run: nix build .#ibkr-desktop .#tws --no-link --print-out-paths
+        run: nix build .#ibkr-desktop .#ibkr-tws .#ib-gateway .#ib-gateway-latest --no-link --print-out-paths
 
       - name: Flake check
         run: nix flake check

@@ -1,18 +1,49 @@
 {
-  description = "Nix wrappers for Interactive Brokers TWS and IBKR Desktop";
+  description = "Nix packages for Interactive Brokers Desktop, TWS, and Gateway";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs =
     { nixpkgs, ... }:
-    {
-      packages.x86_64-linux =
+    let
+      overlay =
+        final: _:
         let
-          ibkr = nixpkgs.legacyPackages.x86_64-linux.callPackage ./packages/ibkr.nix { };
+          ibkr = final.callPackage ./packages/ibkr.nix { };
         in
         {
-          inherit (ibkr) ibkr-desktop tws;
-          default = ibkr.ibkr-desktop;
+          inherit (ibkr)
+            ibkr-desktop
+            ibkr-tws
+            ib-gateway
+            ib-gateway-latest
+            ;
+        };
+    in
+    {
+      overlays.default = overlay;
+
+      packages.x86_64-linux =
+        let
+          pkgs = import nixpkgs {
+            system = "x86_64-linux";
+            overlays = [ overlay ];
+            config.allowUnfreePredicate =
+              pkg:
+              builtins.elem (nixpkgs.lib.getName pkg) [
+                "ib-gateway"
+                "ib-gateway-latest"
+              ];
+          };
+        in
+        {
+          inherit (pkgs)
+            ibkr-desktop
+            ibkr-tws
+            ib-gateway
+            ib-gateway-latest
+            ;
+          default = pkgs.ibkr-desktop;
         };
 
       nixosModules.default = import ./modules/nixos.nix;
