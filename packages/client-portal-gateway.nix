@@ -9,13 +9,15 @@
   util-linux,
 }:
 
+let
+  pins = builtins.fromJSON (builtins.readFile ./gateway-sources.json);
+in
 stdenvNoCC.mkDerivation {
   pname = "ibkr-client-portal-gateway";
-  version = "2023-04-24";
+  inherit (pins.clientPortal) version;
 
   src = fetchurl {
-    url = "https://download2.interactivebrokers.com/portal/clientportal.gw.zip";
-    hash = "sha256-Ly04Cy+UJFIP9fnBH+Regu85RZMprAViWKMnS+pvdvk=";
+    inherit (pins.clientPortal) url hash;
   };
 
   nativeBuildInputs = [ unzip ];

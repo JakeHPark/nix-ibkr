@@ -8,5 +8,10 @@
     "version": "10.54.1b",
     "url": "https://download2.interactivebrokers.com/installers/ibgateway/latest-standalone/ibgateway-latest-standalone-linux-x64.sh",
     "hash": "sha256-t/MShBKOZ/3SobfnCklencfjt6hC6ptu6clLa/m6Ouw="
+  },
+  "clientPortal": {
+    "version": "2023-04-24",
+    "url": "https://download2.interactivebrokers.com/portal/clientportal.gw.zip",
+    "hash": "sha256-Ly04Cy+UJFIP9fnBH+Regu85RZMprAViWKMnS+pvdvk="
   }
 }

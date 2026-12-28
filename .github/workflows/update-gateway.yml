@@ -1,4 +1,4 @@
-name: Update IB Gateway pins
+name: Update IBKR gateway pins
 
 on:
   schedule:
@@ -21,7 +21,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
       - uses: DeterminateSystems/nix-installer-action@v16
-      - name: Check both Gateway release channels
+      - name: Check IB Gateway channels and the Client Portal Gateway
         run: python3 scripts/update-gateway.py
       - name: Build and publish updated pins
         env:
@@ -30,9 +30,9 @@ jobs:
           if git diff --quiet -- packages/gateway-sources.json; then
             exit 0
           fi
-          nix build .#ib-gateway .#ib-gateway-latest --no-link
+          nix build .#ib-gateway .#ib-gateway-latest .#ibkr-client-portal-gateway --no-link
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- packages/gateway-sources.json
-          git commit -m 'Update IB Gateway pins'
+          git commit -m 'Update IBKR gateway pins'
           git push origin "HEAD:refs/heads/$TARGET_BRANCH"

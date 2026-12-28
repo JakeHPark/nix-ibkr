@@ -155,6 +155,10 @@ The package defaults to allowing only local requests. Logs are stored under
 each day and allows one active brokerage session per username.
 [Client Portal Gateway FAQ](https://www.interactivebrokers.com/docs/web-api/authentication/cpgw/client-portal-gateway-faq) · [IBKR session documentation](https://www.interactivebrokers.com/docs/web-api/authentication/sessions)
 
+GitHub Actions checks IBKR's Client Portal Gateway archive every 30 minutes.
+When the ZIP changes, it reads the build date from the archive, updates the
+hash, and builds the package before publishing the new pin.
+
 ## First run and updates
 
 Launch either app from the menu or run `ibkr-desktop` or `tws` in a graphical
