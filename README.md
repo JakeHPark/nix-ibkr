@@ -6,9 +6,10 @@ proprietary Linux clients: **IBKR Desktop** (ntws) and **Trader Workstation**
 
 This is a fork of [brandondtb/ibkr-nix](https://github.com/brandondtb/ibkr-nix).
 It keeps the original FHS launchers and graphics workarounds. It replaces the
-Home Manager module with a NixOS module that installs the launchers system-wide
-and folds IBKR Desktop and Trader Workstation setup into their respective
-launchers.
+Home Manager module with a NixOS module that installs the launchers system-wide.
+The separate `ibkr-desktop-install` and `tws-install` wrappers have been removed.
+Run `ibkr-desktop` or `tws` directly. Each launcher opens the installer when its
+app is missing and starts the app after setup.
 
 ## Packages
 
