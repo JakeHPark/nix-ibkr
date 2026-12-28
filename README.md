@@ -77,6 +77,10 @@ installation directory.
 
 ## Environment notes (why the wrappers look the way they do)
 
+- **Launching from `/etc`.** Both launchers switch to your home directory
+  before entering the FHS environment, which exposes only selected host
+  paths under `/etc`. Launches from other directories keep their working
+  directory.
 - **X11/XWayland required.** IBKR Desktop bundles its own Qt without a
   wayland plugin, so the launcher forces `QT_QPA_PLATFORM=xcb`. TWS is
   Swing and needs an X display too.

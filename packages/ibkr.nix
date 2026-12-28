@@ -119,6 +119,14 @@ let
       p.util-linux
     ];
 
+  # buildFHSEnv passes the host working directory to Bubblewrap, but exposes
+  # only selected entries from the host's /etc.
+  useHomeFromEtc = ''
+    case "$(pwd -P)" in
+      /etc | /etc/*) cd -- "$HOME" || exit 1 ;;
+    esac
+  '';
+
   firstRun =
     {
       command,
@@ -227,6 +235,7 @@ in
   tws = pkgs.buildFHSEnv {
     name = "tws";
     targetPkgs = clientTargetPkgs;
+    extraPreBwrapCmds = useHomeFromEtc;
     runScript = pkgs.writeShellScript "tws-launcher" ''
       findClient() {
         local directory candidate latest
@@ -271,6 +280,7 @@ in
   ibkr-desktop = pkgs.buildFHSEnv {
     name = "ibkr-desktop";
     targetPkgs = clientTargetPkgs;
+    extraPreBwrapCmds = useHomeFromEtc;
     runScript = pkgs.writeShellScript "ibkr-desktop-launcher" ''
       findClient() {
         local candidate
