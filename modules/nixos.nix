@@ -1,8 +1,8 @@
 # NixOS module for Interactive Brokers clients.
 #
 # Installs FHS launchers for the proprietary TWS and IBKR Desktop apps. The
-# apps themselves are installed per-user into ~/Jts and ~/ntws by IBKR's
-# install4j installers (see the README).
+# apps themselves are installed per-user under the XDG data directory by
+# IBKR's install4j installers (see the README).
 {
   config,
   lib,

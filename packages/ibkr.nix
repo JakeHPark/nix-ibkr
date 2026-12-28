@@ -1,7 +1,7 @@
 # FHS environment wrappers for Interactive Brokers' proprietary Linux clients.
 #
-# Both apps are installed by IBKR's install4j installers into $HOME
-# (~/Jts for TWS, ~/ntws for IBKR Desktop) and manage their own updates,
+# Both apps are installed by IBKR's install4j installers under the user's
+# XDG data directory and manage their own updates,
 # so these wrappers deliberately only provide the runtime environment --
 # they never need rebuilding when IBKR ships a new version.
 #
@@ -122,10 +122,17 @@ let
     {
       command,
       app,
+      directory,
       installerUrl,
     }:
     ''
       set -e
+
+      case "''${XDG_DATA_HOME:-}" in
+        /*) dataHome="$XDG_DATA_HOME" ;;
+        *) dataHome="$HOME/.local/share" ;;
+      esac
+      INSTALL_DIR="$dataHome/ibkr/${directory}"
 
       client=$(findClient)
       if [ -z "$client" ]; then
@@ -150,7 +157,8 @@ let
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
             --output "$installer" "${installerUrl}"
           chmod +x -- "$installer"
-          if ! "$installer" 9>&-; then
+          mkdir -p -- "$(dirname -- "$INSTALL_DIR")"
+          if ! "$installer" -q -dir "$INSTALL_DIR" -splash "Installing ${app}" -alerts 9>&-; then
             echo "${app} setup did not complete. Run ${command} again to retry." >&2
             exit 1
           fi
@@ -161,7 +169,7 @@ let
         client=$(findClient)
         if [ -z "$client" ]; then
           echo "${app} was not found under $INSTALL_DIR after setup." >&2
-          echo "Run ${command} again and select $INSTALL_DIR in the installer." >&2
+          echo "Run ${command} again to retry setup." >&2
           exit 1
         fi
       fi
@@ -200,25 +208,30 @@ in
     name = "tws";
     targetPkgs = clientTargetPkgs;
     runScript = pkgs.writeShellScript "tws-launcher" ''
-      INSTALL_DIR="$HOME/Jts"
       findClient() {
-        latest=$(
-          for candidate in "$INSTALL_DIR"/[0-9]*/tws; do
-            if [ -f "$candidate" ] && [ -x "$candidate" ]; then
-              printf '%s\n' "$candidate"
-            fi
-          done | sort -V | tail -n 1
-        )
-        if [ -n "$latest" ]; then
-          printf '%s\n' "$latest"
-        elif [ -f "$INSTALL_DIR/tws" ] && [ -x "$INSTALL_DIR/tws" ]; then
-          printf '%s\n' "$INSTALL_DIR/tws"
-        fi
+        local directory candidate latest
+        for directory in "$INSTALL_DIR" "$HOME/Jts"; do
+          latest=$(
+            for candidate in "$directory"/[0-9]*/tws; do
+              if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+                printf '%s\n' "$candidate"
+              fi
+            done | sort -V | tail -n 1
+          )
+          if [ -n "$latest" ]; then
+            printf '%s\n' "$latest"
+            return
+          elif [ -f "$directory/tws" ] && [ -x "$directory/tws" ]; then
+            printf '%s\n' "$directory/tws"
+            return
+          fi
+        done
       }
 
       ${firstRun {
         command = "tws";
         app = "Trader Workstation";
+        directory = "tws";
         installerUrl = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
       }}
 
@@ -239,11 +252,15 @@ in
     name = "ibkr-desktop";
     targetPkgs = clientTargetPkgs;
     runScript = pkgs.writeShellScript "ibkr-desktop-launcher" ''
-      INSTALL_DIR="$HOME/ntws"
       findClient() {
-        if [ -x "$INSTALL_DIR/ntws" ] && [ -f "$INSTALL_DIR/ntws" ]; then
-          printf '%s\n' "$INSTALL_DIR/ntws"
-        elif [ -d "$HOME/Jts" ]; then
+        local candidate
+        for candidate in "$INSTALL_DIR/ntws" "$HOME/ntws/ntws"; do
+          if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return
+          fi
+        done
+        if [ -d "$HOME/Jts" ]; then
           find "$HOME/Jts" -maxdepth 2 -name ntws -type f -executable -print -quit
         fi
       }
@@ -251,6 +268,7 @@ in
       ${firstRun {
         command = "ibkr-desktop";
         app = "IBKR Desktop";
+        directory = "ntws";
         installerUrl = "https://download2.interactivebrokers.com/installers/ntws/latest-standalone/ntws-latest-standalone-linux-x64.sh";
       }}
 

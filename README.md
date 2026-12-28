@@ -9,7 +9,8 @@ It keeps the original FHS launchers and graphics workarounds. It replaces the
 Home Manager module with a NixOS module that installs the launchers system-wide.
 The separate `ibkr-desktop-install` and `tws-install` wrappers have been removed.
 Run `ibkr-desktop` or `tws` directly. Each launcher opens the installer when its
-app is missing and starts the app after setup.
+app is missing and starts the app after setup. New installs follow the XDG
+data directory layout.
 
 ## Packages
 
@@ -54,14 +55,24 @@ nix run github:JakeHPark/nix-ibkr#tws
 
 Launch either app from the menu or run `ibkr-desktop` or `tws` in a graphical
 session. If the launcher cannot find an existing installation, it downloads
-IBKR's graphical installer. Use `~/ntws` for IBKR Desktop and the default
-location under `~/Jts` for Trader Workstation. After you finish the wizard,
-the launcher opens the app. Each user has a separate installation, and IBKR
-manages its own app updates.
+IBKR's installer, shows its progress window, and opens the app once setup
+completes. Each user has a separate installation, and IBKR manages its own
+app updates.
+
+New installations go under `$XDG_DATA_HOME/ibkr`.
+
+| App | Default install directory |
+|---|---|
+| IBKR Desktop | `~/.local/share/ibkr/ntws` |
+| Trader Workstation | `~/.local/share/ibkr/tws` |
+
+The launchers still detect older installs in `~/ntws` and `~/Jts` and use them
+in place. If both locations contain the same app, the XDG location takes
+precedence. A nonempty, absolute `XDG_DATA_HOME` overrides `~/.local/share`.
 
 If IBKR Desktop's updater leaves the launcher executable missing, starting
-`ibkr-desktop` again offers setup. Update logs are under
-`~/ntws/.install4j/updater.log`.
+`ibkr-desktop` again runs setup. Look for `.install4j/updater.log` in the
+installation directory.
 
 ## Environment notes (why the wrappers look the way they do)
 
@@ -80,7 +91,8 @@ If IBKR Desktop's updater leaves the launcher executable missing, starting
   `--enable-gpu-rasterization` (plus `--enable-zero-copy` on non-NVIDIA
   systems) to QtWebEngine so embedded charts don't fall back to software
   rasterization.
-- **JVM GC tuning (`~/ntws/ntws.vmoptions`).** IBKR Desktop defaults to
+- **JVM GC tuning.** In the IBKR Desktop installation directory,
+  `ntws.vmoptions` defaults to
   `-XX:+UseParallelGC` (stop-the-world) and `-Xmx3g`, which can cause
   periodic UI stutters. On the bundled Java 25 JRE, replacing
   `-XX:+UseParallelGC` with `-XX:+UseZGC` and placing `-Xmx6g` below
