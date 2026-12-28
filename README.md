@@ -55,9 +55,10 @@ nix run github:JakeHPark/nix-ibkr#tws
 
 Launch either app from the menu or run `ibkr-desktop` or `tws` in a graphical
 session. If the launcher cannot find an existing installation, it downloads
-IBKR's installer, shows its progress window, and opens the app once setup
-completes. Each user has a separate installation, and IBKR manages its own
-app updates.
+IBKR's installer. Menu launches show a download notification, and terminal
+launches show a download progress bar. The installer opens its progress
+window after the download, then the launcher opens the app. Each user has a
+separate installation, and IBKR manages its own app updates.
 
 New installations go under `$XDG_DATA_HOME/ibkr`.
 

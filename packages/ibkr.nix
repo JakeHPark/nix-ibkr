@@ -115,6 +115,7 @@ let
     targetPkgs p
     ++ [
       p.curl
+      p.libnotify
       p.util-linux
     ];
 
@@ -133,6 +134,17 @@ let
         *) dataHome="$HOME/.local/share" ;;
       esac
       INSTALL_DIR="$dataHome/ibkr/${directory}"
+
+      notifySetup() {
+        if [ ! -t 2 ]; then
+          notify-send --app-name "${app}" "${app}" "$1" >/dev/null 2>&1 || true
+        fi
+      }
+
+      reportSetupFailure() {
+        printf '%s\n' "$1" >&2
+        notifySetup "$1"
+      }
 
       client=$(findClient)
       if [ -z "$client" ]; then
@@ -154,12 +166,21 @@ let
           trap 'rm -rf -- "$installerDir"' EXIT
           installer="$installerDir/installer.sh"
           echo "Downloading the ${app} installer..."
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            --output "$installer" "${installerUrl}"
+          if [ -t 2 ]; then
+            progress=--progress-bar
+          else
+            progress=--silent
+            notifySetup "Downloading the installer. A setup window will open when the download finishes."
+          fi
+          if ! curl "$progress" --fail --show-error --location --proto '=https' --proto-redir '=https' \
+            --output "$installer" "${installerUrl}"; then
+            reportSetupFailure "The installer download failed. Run ${command} again from a terminal to retry."
+            exit 1
+          fi
           chmod +x -- "$installer"
           mkdir -p -- "$(dirname -- "$INSTALL_DIR")"
           if ! "$installer" -q -dir "$INSTALL_DIR" -splash "Installing ${app}" -alerts 9>&-; then
-            echo "${app} setup did not complete. Run ${command} again to retry." >&2
+            reportSetupFailure "${app} setup did not complete. Run ${command} again from a terminal to retry."
             exit 1
           fi
 
@@ -168,8 +189,7 @@ let
 
         client=$(findClient)
         if [ -z "$client" ]; then
-          echo "${app} was not found under $INSTALL_DIR after setup." >&2
-          echo "Run ${command} again to retry setup." >&2
+          reportSetupFailure "${app} was not found under $INSTALL_DIR after setup. Run ${command} again from a terminal to retry."
           exit 1
         fi
       fi
