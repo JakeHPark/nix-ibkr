@@ -221,3 +221,5 @@ replacing the pinned one.
 The nix expressions in this repository are MIT licensed. The Interactive
 Brokers software they wrap is proprietary and subject to IBKR's terms; it is
 downloaded at install time, never redistributed here.
+
+The IBKR Desktop icon comes from the official Interactive Brokers installer.

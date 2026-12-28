@@ -403,7 +403,10 @@ in
       exec "$client" "$@"
     '';
     extraInstallCommands = ''
-      cp -r ${ibkrDesktopItem}/share $out/
+      install -Dm644 ${ibkrDesktopItem}/share/applications/ibkr-desktop.desktop \
+        "$out/share/applications/ibkr-desktop.desktop"
+      install -Dm644 ${../assets/ibkr-desktop.png} \
+        "$out/share/icons/hicolor/128x128/apps/ibkr-desktop.png"
     '';
     meta = {
       description = "Interactive Brokers IBKR Desktop";
