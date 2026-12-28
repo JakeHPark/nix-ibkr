@@ -32,7 +32,7 @@ This fork builds on brandondtb's [original](https://github.com/brandondtb/ibkr-n
 | `ibkr-tws` | Provides the `tws` command, which installs Trader Workstation on first launch and opens it |
 | `ib-gateway` | Pinned IB Gateway Stable offline build |
 | `ib-gateway-latest` | Pinned IB Gateway Latest offline build |
-| `ibkr-client-portal-gateway` | Client Portal Gateway for the IBKR Web API, used by apps such as [Opentern](https://github.com/ahaan-shah/opentern) |
+| `ibkr-client-portal-gateway` | Client Portal Gateway for the IBKR Web API |
 
 ## System-wide installation
 
