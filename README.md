@@ -61,6 +61,30 @@ system-wide. The module works without adding the overlay.
 }
 ```
 
+### IB Gateway module
+
+The Gateway module installs Stable and opens both API ports by default when
+enabled. It works without the overlay.
+
+```nix
+{
+  imports = [ inputs.nix-ibkr.nixosModules.ib-gateway ];
+  programs.ib-gateway = {
+    enable = true;
+    livePort = 4001;
+    paperPort = 4002;
+    openFirewall = true;
+  };
+}
+```
+
+Set `openFirewall = false` if your API clients connect from the same machine
+over `127.0.0.1`. For clients on another machine, configure remote access and
+trusted client IPs in Gateway's API settings. The module manages firewall
+rules. Set the Socket Port in Gateway and point your client at that same port.
+Gateway defaults to TCP 4001 for live sessions and TCP 4002 for paper sessions.
+[IBKR API configuration](https://www.interactivebrokers.com/campus/trading-lessons/installing-configuring-tws-for-the-api/)
+
 ### Migrating from the previous module
 
 Replace `programs.ibkr.enable` and `programs.ibkr.desktop.enable` with
