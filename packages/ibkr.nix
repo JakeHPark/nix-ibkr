@@ -110,6 +110,19 @@ let
     rm -f "$HOME/.local/share/applications/${app}"*.desktop 2>/dev/null || true
   '';
 
+  # install4j registers its menu entry independently of createDesktopIcon.
+  # Keep this shim on the IBKR Desktop launcher's PATH for its updater too.
+  desktopMenu = pkgs.writeShellScriptBin "xdg-desktop-menu" ''
+    if [ "''${1:-}" = install ]; then
+      for arg in "$@"; do
+        case "''${arg##*/}" in
+          install4j_*-ntws.desktop) exit 0 ;;
+        esac
+      done
+    fi
+    exec ${pkgs.xdg-utils}/bin/xdg-desktop-menu "$@"
+  '';
+
   clientTargetPkgs =
     p:
     targetPkgs p
@@ -133,6 +146,8 @@ let
       app,
       directory,
       installerUrl,
+      installerArgs ? [ ],
+      cleanupAfterInstall ? "",
     }:
     ''
       set -e
@@ -187,12 +202,12 @@ let
           fi
           chmod +x -- "$installer"
           mkdir -p -- "$(dirname -- "$INSTALL_DIR")"
-          if ! "$installer" -q -dir "$INSTALL_DIR" -splash "Installing ${app}" -alerts 9>&-; then
+          if ! "$installer" -q -dir "$INSTALL_DIR" -splash "Installing ${app}" -alerts ${pkgs.lib.escapeShellArgs installerArgs} 9>&-; then
             reportSetupFailure "${app} setup did not complete. Run ${command} again from a terminal to retry."
             exit 1
           fi
 
-          ${installerCleanup app}
+          ${cleanupAfterInstall}
         ) 9>"$stateDir/install.lock"
 
         client=$(findClient)
@@ -270,6 +285,7 @@ in
         command = "tws";
         app = "Trader Workstation";
         directory = "tws";
+        cleanupAfterInstall = installerCleanup "Trader Workstation";
         installerUrl = "https://download2.interactivebrokers.com/installers/tws/latest-standalone/tws-latest-standalone-linux-x64.sh";
       }}
 
@@ -291,6 +307,8 @@ in
     targetPkgs = clientTargetPkgs;
     extraPreBwrapCmds = useHomeFromEtc;
     runScript = pkgs.writeShellScript "ibkr-desktop-launcher" ''
+      export PATH="${desktopMenu}/bin:$PATH"
+
       findClient() {
         local candidate
         for candidate in "$INSTALL_DIR/ntws" "$HOME/ntws/ntws"; do
@@ -308,8 +326,22 @@ in
         command = "ibkr-desktop";
         app = "IBKR Desktop";
         directory = "ntws";
+        installerArgs = [
+          "-varfile"
+          (pkgs.writeText "ibkr-desktop.varfile" "createDesktopIcon$Boolean=false\n")
+        ];
         installerUrl = "https://download2.interactivebrokers.com/installers/ntws/latest-standalone/ntws-latest-standalone-linux-x64.sh";
       }}
+
+      # Remove old shortcuts only when they launch this IBKR installation directly.
+      desktopDir=$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP) || desktopDir="$HOME/Desktop"
+      for shortcut in "$dataHome"/applications/install4j_*-ntws.desktop \
+        "$HOME"/.local/share/applications/install4j_*-ntws.desktop \
+        "$desktopDir/IBKR Desktop.desktop" "$HOME/Desktop/IBKR Desktop.desktop"; do
+        if [ -f "$shortcut" ] && grep -Fqx -- "Exec=\"$client\" %U" "$shortcut"; then
+          rm -f -- "$shortcut" || true
+        fi
+      done
 
       export FONTCONFIG_FILE=${fontConf}
 
